@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { CaseGrid } from '@/components/cases/CaseGrid'
@@ -403,7 +404,7 @@ export default async function HomePage() {
     if (user) {
       const { data: profile } = await supabase
         .from('profiles')
-        .select('*')
+        .select(PROFILE_COLUMNS)
         .eq('id', user.id)
         .single()
       if (profile) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
@@ -24,6 +25,17 @@ const AuthContext = createContext<AuthContextValue>({
   refreshProfile: async () => {},
 })
 
+// Le téléphone n'est plus lisible dans la table : on récupère le sien à part.
+async function withOwnContacts(
+  supabase: ReturnType<typeof createClient>,
+  profile: Profile
+): Promise<Profile> {
+  const { data } = await supabase.rpc('my_contacts')
+  const own = (data as { id: string; phone: string | null; whatsapp: string | null }[] | null)
+    ?.find((c) => c.id === profile.id)
+  return { ...profile, phone: own?.phone ?? null, whatsapp: own?.whatsapp ?? null }
+}
+
 async function fetchOrCreateProfile(
   userId: string,
   userMeta: Record<string, unknown>
@@ -32,11 +44,11 @@ async function fetchOrCreateProfile(
     // 1. Essaie de récupérer le profil existant
     const { data, error } = await supabase
       .from('profiles')
-      .select('*')
+      .select(PROFILE_COLUMNS)
       .eq('id', userId)
       .single()
 
-    if (data) return data as Profile
+    if (data) return withOwnContacts(supabase, data as unknown as Profile)
 
     // 2. Profil absent → on le crée (trigger manqué ou race condition)
     if (error?.code === 'PGRST116') {
@@ -47,7 +59,7 @@ async function fetchOrCreateProfile(
       const { data: created, error: insertError } = await supabase
         .from('profiles')
         .insert({ id: userId, name, parrain_code: code, kory_balance: 10 })
-        .select()
+        .select(PROFILE_COLUMNS)
         .single()
 
       if (created) {
@@ -57,17 +69,17 @@ async function fetchOrCreateProfile(
           amount: 10,
           reason: "Bienvenue sur Talents d'Afrique !",
         })
-        return created as Profile
+        return created as unknown as Profile
       }
 
       // 3. Conflit (le trigger a déjà créé le profil entre-temps) → re-fetch
       if (insertError?.code === '23505') {
         const { data: existing } = await supabase
           .from('profiles')
-          .select('*')
+          .select(PROFILE_COLUMNS)
           .eq('id', userId)
           .single()
-        return (existing as Profile) ?? null
+        return (existing as unknown as Profile) ?? null
       }
     }
     return null

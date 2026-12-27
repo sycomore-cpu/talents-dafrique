@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/admin-auth'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendEmail, emailContactAdmin } from '@/lib/email'
 
@@ -45,13 +46,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// GET /api/contact — fetch messages (admin only via service role header)
-export async function GET(request: NextRequest) {
-  const secret = request.headers.get('x-admin-secret')
-  if (secret !== process.env.ADMIN_SECRET && process.env.ADMIN_SECRET) {
-    // Also allow if referer is from /admin
-    return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
-  }
+// GET /api/contact — fetch messages (admin only)
+export async function GET() {
+  const auth = await requireAdmin()
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
   const { data, error } = await supabaseAdmin
     .from('contact_messages')
@@ -65,6 +63,9 @@ export async function GET(request: NextRequest) {
 
 // PATCH /api/contact — mark message as read
 export async function PATCH(request: NextRequest) {
+  const auth = await requireAdmin()
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+
   const { id, status } = await request.json()
   if (!id) return NextResponse.json({ error: 'id requis' }, { status: 400 })
 

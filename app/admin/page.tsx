@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import React from 'react'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -21,7 +22,7 @@ export default async function AdminPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_COLUMNS)
     .eq('id', user.id)
     .single()
 

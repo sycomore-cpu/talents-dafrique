@@ -1,5 +1,6 @@
 'use client'
 
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import React, { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
@@ -60,7 +61,7 @@ export default function ReserverPage({
     async function loadTalent() {
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select(PROFILE_COLUMNS)
         .eq('id', talentId)
         .eq('is_talent', true)
         .single()

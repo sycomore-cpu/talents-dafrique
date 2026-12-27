@@ -42,34 +42,33 @@ export async function GET() {
   }
 }
 
-// POST /api/notifications — creates a notification (internal use, requires service secret)
+// POST /api/notifications — un membre connecté prévient son parrain. Le texte
+// est fixé ici : personne ne peut envoyer une notification libre.
 export async function POST(request: NextRequest) {
-  const secret = request.headers.get('x-internal-secret')
-  const validSecrets = [
-    process.env.INTERNAL_API_SECRET,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  ].filter(Boolean)
-  if (!secret || !validSecrets.includes(secret)) {
-    return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
-  }
-
   try {
-    const body = await request.json()
-    const { user_id, type, title, message, link } = body
+    const cookieStore = await cookies()
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } }
+    )
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
-    if (!user_id || !type || !title || !message) {
-      return NextResponse.json({ error: 'Paramètres manquants' }, { status: 400 })
+    const { user_id, type } = await request.json()
+    if (!user_id || type !== 'parrainage') {
+      return NextResponse.json({ error: 'Paramètres invalides' }, { status: 400 })
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('notifications')
-      .insert({ user_id, type, title, message, link: link ?? null })
-      .select()
-      .single()
-
+    const { error } = await supabaseAdmin.from('notifications').insert({
+      user_id,
+      type: 'parrainage',
+      title: 'Nouveau filleul 🎉',
+      message: 'Un nouveau membre vient de s\'inscrire avec votre code parrain ! +3 Korys.',
+      link: '/parrainage',
+    })
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    return NextResponse.json({ notification: data })
+    return NextResponse.json({ success: true })
   } catch (err) {
     console.error('[api/notifications POST]', err)
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 })

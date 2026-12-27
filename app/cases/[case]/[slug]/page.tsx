@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import Link from 'next/link'
@@ -178,7 +179,7 @@ async function findTalentBySlugFromDb(caseSlug: string, slug: string): Promise<M
     // Fetch all talents of the case and filter in JS — ilike on UUID columns is unreliable
     const { data } = await supabase
       .from('profiles')
-      .select('*')
+      .select(PROFILE_COLUMNS)
       .eq('case_slug', caseSlug)
       .eq('is_talent', true)
 

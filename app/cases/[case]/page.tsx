@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
@@ -1232,7 +1233,7 @@ export default async function CasePage({
   const supabase = await createClient()
   const { data: talentsData } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_COLUMNS)
     .eq('is_talent', true)
     .eq('case_slug', caseSlug)
     .neq('status', 'suspendu')

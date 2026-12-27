@@ -312,6 +312,7 @@ function ReviewModal({
 
 type ReservationRow = {
   id: string
+  client_id?: string
   service: string
   requested_date: string
   requested_time: string
@@ -337,24 +338,35 @@ function ReservationsTab({ userId, isTalent }: { userId: string; isTalent: boole
   const [reviewedIds, setReviewedIds] = useState<Set<string>>(new Set())
 
   async function loadReservations() {
-    const [clientRes, talentRes, reviewsRes] = await Promise.all([
+    const [clientRes, talentRes, reviewsRes, contactsRes] = await Promise.all([
       supabase
         .from('reservations')
-        .select('id, service, requested_date, requested_time, status, contact_revealed, talent_id, talent:profiles!talent_id(name, avatar_url, whatsapp, phone)')
+        .select('id, service, requested_date, requested_time, status, contact_revealed, talent_id, talent:profiles!talent_id(name, avatar_url)')
         .eq('client_id', userId)
         .order('created_at', { ascending: false }),
       supabase
         .from('reservations')
-        .select('id, service, requested_date, requested_time, status, contact_revealed, talent_id, client:profiles!client_id(name, avatar_url, phone, whatsapp)')
+        .select('id, service, requested_date, requested_time, status, contact_revealed, talent_id, client_id, client:profiles!client_id(name, avatar_url)')
         .eq('talent_id', userId)
         .order('created_at', { ascending: false }),
       supabase
         .from('reviews')
         .select('reservation_id')
         .eq('reviewer_id', userId),
+      supabase.rpc('my_contacts'),
     ])
-    setClientReservations((clientRes.data ?? []) as unknown as ReservationRow[])
-    setTalentReservations((talentRes.data ?? []) as unknown as ReservationRow[])
+    const contacts = new Map(
+      ((contactsRes.data ?? []) as { id: string; phone: string | null; whatsapp: string | null }[])
+        .map((c) => [c.id, c])
+    )
+    setClientReservations(((clientRes.data ?? []) as unknown as ReservationRow[]).map((r) => ({
+      ...r,
+      talent: r.talent && { ...r.talent, phone: contacts.get(r.talent_id ?? '')?.phone ?? null, whatsapp: contacts.get(r.talent_id ?? '')?.whatsapp ?? null },
+    })))
+    setTalentReservations(((talentRes.data ?? []) as unknown as ReservationRow[]).map((r) => ({
+      ...r,
+      client: r.client && { ...r.client, phone: contacts.get(r.client_id ?? '')?.phone ?? null, whatsapp: contacts.get(r.client_id ?? '')?.whatsapp ?? null },
+    })))
     setReviewedIds(new Set((reviewsRes.data ?? []).map((r: { reservation_id: string }) => r.reservation_id)))
     setLoadingRes(false)
   }

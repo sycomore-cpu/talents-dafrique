@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import React, { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
@@ -18,7 +19,7 @@ async function getAllTalents(): Promise<(Profile & { average_rating?: number })[
     const supabase = await createClient()
     const { data, error } = await supabase
       .from('profiles')
-      .select('*')
+      .select(PROFILE_COLUMNS)
       .eq('is_talent', true)
       .neq('status', 'suspendu')
       .order('trust_score', { ascending: false })
